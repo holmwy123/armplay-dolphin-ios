@@ -22,3 +22,19 @@ edit("VideoCommon/VertexLoaderBase.cpp",
 edit("Common/MemoryUtil.cpp",
      "  void* ptr = mmap(nullptr, size, map_prot, map_flags, -1, 0);\n  if (ptr == MAP_FAILED)\n    ptr = nullptr;\n#endif\n",
      "  void* ptr = mmap(nullptr, size, map_prot, map_flags, -1, 0);\n  if (ptr == MAP_FAILED)\n    ptr = nullptr;\n#if defined(IPHONEOS)\n  if (ptr == nullptr)          // ArmPlay: no JIT on iOS: data only\n  {\n    ptr = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);\n    if (ptr == MAP_FAILED)\n      ptr = nullptr;\n  }\n#endif\n#endif\n")
+
+# 3. software renderer without OpenGL: it opened a GL window just to show its picture, which fails on an iPhone, so the video
+#    backend never started and the GPU thread ran on nothing. Here the window has no GL context (headless); the libretro layer
+#    already hands the finished frame to the app (Video.h ShowImage -> video_cb).
+edit("VideoBackends/Software/SWOGLWindow.cpp",
+     "  std::unique_ptr<SWOGLWindow> window = std::unique_ptr<SWOGLWindow>(new SWOGLWindow());\n  if (!window->Initialize(wsi))",
+     "  std::unique_ptr<SWOGLWindow> window = std::unique_ptr<SWOGLWindow>(new SWOGLWindow());\n#if defined(IPHONEOS)\n  return window;  // ArmPlay: no GL on iOS, frames go to the app through the libretro video callback\n#endif\n  if (!window->Initialize(wsi))")
+edit("VideoBackends/Software/SWOGLWindow.cpp",
+     "  return m_gl_context->IsHeadless();",
+     "  return !m_gl_context || m_gl_context->IsHeadless();")
+edit("VideoBackends/Software/SWGfx.cpp",
+     "  GLContext* context = m_window->GetContext();\n  context->Update();",
+     "  GLContext* context = m_window->GetContext();\n  if (!context)\n    return true;\n  context->Update();")
+edit("VideoBackends/Software/SWGfx.cpp",
+     "  GLContext* context = m_window->GetContext();\n  return {",
+     "  GLContext* context = m_window->GetContext();\n  if (!context)\n    return {640, 528, 1.0f, AbstractTextureFormat::RGBA8};\n  return {")
