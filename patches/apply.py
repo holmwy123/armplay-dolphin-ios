@@ -45,3 +45,19 @@ edit("VideoBackends/Software/SWGfx.cpp",
 edit("DolphinLibretro/Main.cpp",
      "    WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);\n    if (system.IsDualCoreMode())\n    {\n      Core::s_emu_thread",
      "    WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);\n    if (Libretro::Video::hw_render.context_type == RETRO_HW_CONTEXT_NONE)\n      Libretro::Video::ContextReset();  // ArmPlay: software renderer: no frontend context_reset will come\n    if (system.IsDualCoreMode())\n    {\n      Core::s_emu_thread")
+
+# 5. diagnostics: every ~5 s say what the emulated CPU is doing (is the game running, stuck in a loop, or waiting for a frame?)
+edit("DolphinLibretro/Main.cpp",
+     "#include \"Core/PatchEngine.h\"\n",
+     "#include \"Core/PatchEngine.h\"\n#include \"Core/CoreTiming.h\"\n#include \"Core/PowerPC/PowerPC.h\"\n")
+edit("DolphinLibretro/Main.cpp",
+     "  Libretro::Input::Update();\n\n  Core::System& system = Core::System::GetInstance();\n",
+     "  Libretro::Input::Update();\n\n  Core::System& system = Core::System::GetInstance();\n"
+     "  {  // ArmPlay diagnostics\n"
+     "    static int armplay_n = 0;\n"
+     "    if (Libretro::g_emuthread_launched && ++armplay_n % 300 == 0 && armplay_n <= 3600)\n"
+     "      NOTICE_LOG_FMT(BOOT, \"ArmPlay: run #{} pc={:08x} lr={:08x} msr={:08x} ticks={} xfb={:08x}/{:08x} state={}\",\n"
+     "                     armplay_n, system.GetPPCState().pc, system.GetPPCState().spr[SPR_LR], system.GetPPCState().msr.Hex,\n"
+     "                     system.GetCoreTiming().GetTicks(), system.GetVideoInterface().GetXFBAddressTop(),\n"
+     "                     system.GetVideoInterface().GetXFBAddressBottom(), static_cast<int>(Core::GetState(system)));\n"
+     "  }\n")
