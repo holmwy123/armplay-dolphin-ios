@@ -38,3 +38,10 @@ edit("VideoBackends/Software/SWGfx.cpp",
 edit("VideoBackends/Software/SWGfx.cpp",
      "  GLContext* context = m_window->GetContext();\n  return {",
      "  GLContext* context = m_window->GetContext();\n  if (!context)\n    return {640, 528, 1.0f, AbstractTextureFormat::RGBA8};\n  return {")
+
+# 4. start the video backend ourselves. Libretro Dolphin starts it (and with it the FIFO's buffer) from the frontend's
+#    context_reset callback, which only comes when a hardware context was asked for. With the software renderer there is none,
+#    so the buffer stayed null and the first write into it crashed (RunGpuOnCpu, fault address 0, on the phone).
+edit("DolphinLibretro/Main.cpp",
+     "    WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);\n    if (system.IsDualCoreMode())\n    {\n      Core::s_emu_thread",
+     "    WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);\n    if (Libretro::Video::hw_render.context_type == RETRO_HW_CONTEXT_NONE)\n      Libretro::Video::ContextReset();  // ArmPlay: software renderer: no frontend context_reset will come\n    if (system.IsDualCoreMode())\n    {\n      Core::s_emu_thread")
